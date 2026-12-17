@@ -92,6 +92,7 @@ body.hasPlay .app{padding-bottom:110px}
 #themeBtn{font-size:16px}
 #cloudModal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:40;align-items:center;justify-content:center;padding:16px}
 .mbox{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px}
+select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
 #tabs{display:none}
 @media (max-width:700px){
  .app,.card,#editor,#main,#setView{width:100%;max-width:100%}
@@ -117,6 +118,7 @@ body.hasPlay .app{padding-bottom:110px}
  .view .chip{font-size:20px}
 }
 @media (max-width:700px){.numsel .chip{padding:10px 20px}#playBar button{min-height:56px}}
+@media (max-width:700px){select{padding:12px;font-size:16px}}
 </style>
 <script>try{var __t=localStorage.getItem("worship-conti-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
@@ -124,17 +126,20 @@ body.hasPlay .app{padding-bottom:110px}
 <div class="app">
 <header><h1>🎼 예배 콘티</h1><div class="row"><button id="cloudBtn">☁ 팀 연결</button><button id="themeBtn" aria-label="다크 모드">🌙</button><button id="modeBtn">👁 보기 모드</button></div></header>
 
-<div id="tabs"><button data-tab="arch">📚 보관함</button><button data-tab="set">📋 이번 주 <span id="cnt"></span></button><button data-tab="edit">✏️ 편집</button></div>
+<div id="tabs"><button data-tab="arch">📚 보관함</button><button data-tab="set">📋 콘티 <span id="cnt"></span></button><button data-tab="edit">✏️ 편집</button></div>
 <div id="main" class="grid">
 <div class="card" id="archCard">
 <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>📚 보관함</b><button id="newSong" class="pri">＋ 새 곡</button></div>
 <input type="text" id="q" placeholder="곡 검색" style="width:100%;margin-bottom:8px">
+<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><select id="sortKey" style="flex:1"><option value="updated">수정 날짜 순</option><option value="name">가나다 순</option></select><button id="sortDir" style="white-space:nowrap">↓ 내림차순</button></div>
 <div class="list" id="arch"></div>
-<p class="lbl" style="margin:8px 0 0">＋ 를 누르면 오른쪽 이번 주 콘티에 추가돼요</p>
+<p class="lbl" style="margin:8px 0 0">＋ 를 누르면 선택한 콘티에 추가돼요</p>
 </div>
 <div class="card" id="setCard">
-<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>📋 이번 주 콘티</b><div class="row"><button id="setPlay">▶ 전체 보기</button><button id="setClear" class="dng">비우기</button></div></div>
-<input type="text" id="setName" placeholder="예배 이름/날짜 (예: 10/12 주일예배)" style="width:100%;margin-bottom:8px">
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>📋 콘티</b><div class="row"><button id="setPlay">▶ 전체 보기</button><button id="setNew" class="pri">＋ 새 콘티</button></div></div>
+<p class="lbl" style="margin:0 0 6px">저장된 콘티 (고르면 불러와요 · 변경하면 자동 저장)</p>
+<select id="setSel"></select>
+<div class="row" style="margin:8px 0"><input type="text" id="setName" placeholder="콘티 이름 (예: 12/21 주일예배)" style="flex:1 1 160px"><button id="setClear" class="dng">콘티 삭제</button></div>
 <div class="list" id="setList"></div>
 </div>
 </div>
@@ -212,24 +217,70 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(songs));return tr
 function blank(){return{id:uid(),title:"",key:"",blocks:[],updated:0}}
 function flash(t){$("msg").textContent=t;setTimeout(function(){$("msg").textContent=""},2000)}
 
-var SKEY="worship-conti-set-v1",setl={name:"",ids:[]},q="",setMode=false,dragS=-1;
-function loadSet(){try{var r=localStorage.getItem(SKEY);if(r){var o=JSON.parse(r);if(o&&Array.isArray(o.ids))setl=o}}catch(e){}}
-function persistSet(){try{localStorage.setItem(SKEY,JSON.stringify(setl))}catch(e){}cloudSaveSetSoon()}
+var SKEY="worship-conti-set-v1",SETSKEY="worship-conti-sets-v2",SORTKEY="worship-conti-sort-v1";
+var setl={name:"",ids:[]},sets={cur:"",list:[]},q="",setMode=false,dragS=-1,sortS={k:"updated",d:"desc"};
+try{var _s=JSON.parse(localStorage.getItem(SORTKEY)||"null");if(_s&&(_s.k==="name"||_s.k==="updated")&&(_s.d==="asc"||_s.d==="desc"))sortS=_s}catch(e){}
+function defSetName(){var d=new Date();return(d.getMonth()+1)+"/"+d.getDate()+" 콘티"}
+function newSetObj(name){var n=Date.now();return{id:uid(),name:name||defSetName(),ids:[],created:n,updated:n}}
+function saveSets(){try{localStorage.setItem(SETSKEY,JSON.stringify(sets))}catch(e){}}
+function pickSet(id){
+ var x=sets.list.find(function(v){return v.id===id});
+ if(!x)x=sets.list.slice().sort(function(a,b){return(b.updated||0)-(a.updated||0)})[0];
+ sets.cur=x.id;setl=x;
+}
+function loadSet(){
+ var o=null;try{o=JSON.parse(localStorage.getItem(SETSKEY)||"null")}catch(e){}
+ if(o&&Array.isArray(o.list)&&o.list.length){sets=o}
+ else{
+  var lg=null;try{lg=JSON.parse(localStorage.getItem(SKEY)||"null")}catch(e){}
+  var x=newSetObj(lg&&lg.name?lg.name:"");
+  if(lg&&Array.isArray(lg.ids)&&(lg.ids.length||lg.name)){x.ids=lg.ids;x.id="legacy";if(team){pendS.legacy="save";savePendS()}}
+  sets={cur:x.id,list:[x]};saveSets();
+ }
+ pickSet(sets.cur);
+}
+function touchSet(x){
+ x.updated=Date.now();
+ if(team){pendS[x.id]="save";savePendS();clearTimeout(setTimer);setTimer=setTimeout(flushSets,600)}
+}
+function persistSet(){touchSet(setl);saveSets()}
+function removeFromSets(did){
+ sets.list.forEach(function(x){if(x.ids.indexOf(did)>=0){x.ids=x.ids.filter(function(v){return v!==did});touchSet(x)}});
+ saveSets();
+}
+function sortedSongs(){
+ var a=songs.slice(),m=sortS.d==="asc"?1:-1;
+ a.sort(function(x,y){
+  var r;
+  if(sortS.k==="name")r=String(x.title||"").trim().localeCompare(String(y.title||"").trim(),"ko");
+  else r=(x.updated||x.created||0)-(y.updated||y.created||0);
+  if(r===0)r=(x.created||0)-(y.created||0);
+  return r*m;
+ });
+ return a;
+}
+function fd(t){if(!t)return"";var d=new Date(t);return String(d.getFullYear()%100)+"."+(d.getMonth()+1)+"."+d.getDate()}
+function applySortUI(){$("sortKey").value=sortS.k;$("sortDir").textContent=sortS.d==="asc"?"↑ 오름차순":"↓ 내림차순"}
+function saveSort(){try{localStorage.setItem(SORTKEY,JSON.stringify(sortS))}catch(e){}}
 function byId(id){return songs.find(function(s){return s.id===id})}
 function inSet(id){return setl.ids.indexOf(id)>=0}
 function prog(s){return (s.blocks||[]).map(function(b){return b.label}).join(" · ")}
-function ttl(s){return '<b>'+esc(s.title||"(제목 없음)")+'</b><small>'+esc(prog(s))+'</small>'}
+function ttl(s,withDate){return '<b>'+esc(s.title||"(제목 없음)")+(withDate&&s.updated?' <small style="display:inline">· '+fd(s.updated)+'</small>':'')+'</b><small>'+esc(prog(s))+'</small>'}
 function nz(x){return String(x||"").toLowerCase().replace(/\s+/g,"")}
 function renderArchive(){
  var ql=nz(q);
- var h=songs.filter(function(s){return !ql||nz(s.title).indexOf(ql)>=0}).map(function(s){
+ var h=sortedSongs().filter(function(s){return !ql||nz(s.title).indexOf(ql)>=0}).map(function(s){
   var on=inSet(s.id);
-  return '<div class="item'+(cur&&cur.id===s.id?' on':'')+'"><div class="tt" data-open="'+s.id+'">'+ttl(s)+'</div><button data-tog="'+s.id+'" class="'+(on?'on':'')+'">'+(on?'✓':'＋')+'</button></div>';
+  return '<div class="item'+(cur&&cur.id===s.id?' on':'')+'"><div class="tt" data-open="'+s.id+'">'+ttl(s,true)+'</div><button data-tog="'+s.id+'" class="'+(on?'on':'')+'">'+(on?'✓':'＋')+'</button></div>';
  }).join("");
  $("arch").innerHTML=h||'<span class="empty">'+(songs.length?'검색 결과가 없어요':'저장한 곡이 여기에 쌓여요')+'</span>';
 }
+function renderSetSel(){
+ var L=sets.list.slice().sort(function(a,b){return(b.updated||0)-(a.updated||0)});
+ $("setSel").innerHTML=L.map(function(x){var n=x.ids.filter(function(v){return !!byId(v)}).length;return '<option value="'+x.id+'"'+(x.id===sets.cur?' selected':'')+'>'+esc((x.name||"(이름 없음)")+" · "+n+"곡")+'</option>'}).join("");
+}
 function renderSet(){
- var k=0;var h=setl.ids.map(function(id,i){var s=byId(id);if(!s)return"";k++;
+ renderSetSel();var k=0;var h=setl.ids.map(function(id,i){var s=byId(id);if(!s)return"";k++;
   return '<div class="item" draggable="true" data-si="'+i+'"><span class="num">'+k+'</span><div class="tt" data-open="'+id+'">'+ttl(s)+'</div><button data-a="up" data-i="'+i+'">↑</button><button data-a="down" data-i="'+i+'">↓</button><button data-a="rm" data-i="'+i+'" class="dng">✕</button></div>';
  }).join("");
  $("setList").innerHTML=h||'<span class="empty">왼쪽 보관함에서 곡을 골라 담아보세요</span>';
@@ -252,7 +303,7 @@ function setSetMode(on){
  document.body.classList.toggle("view",on||view);
  updatePlayUI();
  if(on){
-  $("setTitle").textContent=setl.name||"이번 주 콘티";
+  $("setTitle").textContent=setl.name||"콘티";
   $("setBody").innerHTML=setl.ids.map(function(id,i){var x=byId(id);if(!x)return"";
    return '<div class="card"><div style="font-size:20px;font-weight:700;margin-bottom:10px">'+(i+1)+'. '+esc(x.title||"")+'</div><div class="work" style="min-height:0">'+x.blocks.map(chipRO).join("")+'</div></div>';
   }).join("");
@@ -360,7 +411,7 @@ $("save").onclick=function(){
 $("delSong").onclick=function(){
  var i=songs.findIndex(function(s){return s.id===cur.id});
  if(i<0){cur=blank();sel=-1;renderAll();return}
- if(confirm("'"+(cur.title||"제목 없음")+"' 곡을 삭제할까요?")){var did=cur.id;songs.splice(i,1);persist();cloudDeleteSong(did);setl.ids=setl.ids.filter(function(x){return x!==did});persistSet();cur=songs[0]?JSON.parse(JSON.stringify(songs[0])):blank();sel=-1;renderAll()}
+ if(confirm("'"+(cur.title||"제목 없음")+"' 곡을 삭제할까요?")){var did=cur.id;songs.splice(i,1);persist();cloudDeleteSong(did);removeFromSets(did);cur=songs[0]?JSON.parse(JSON.stringify(songs[0])):blank();sel=-1;renderAll()}
 };
 $("q").oninput=function(){q=this.value;renderArchive()};
 function newSong(){if(!okLeave())return;cur=blank();sel=-1;view=false;renderAll();focusEditor()}
@@ -387,12 +438,25 @@ $("setList").ondrop=function(e){
  var to=it?+it.getAttribute("data-si"):setl.ids.length-1;
  var m=setl.ids.splice(dragS,1)[0];setl.ids.splice(to,0,m);dragS=-1;persistSet();renderSet();
 };
-$("setName").oninput=function(){setl.name=this.value;persistSet()};
-$("setClear").onclick=function(){if(setl.ids.length&&confirm("이번 주 콘티를 비울까요? (보관함의 곡은 그대로 남아요)")){setl.ids=[];persistSet();renderSongs()}};
+$("setName").oninput=function(){setl.name=this.value;persistSet();renderSetSel()};
+$("setClear").onclick=function(){
+ if(!confirm("'"+(setl.name||"이름 없음")+"' 콘티를 삭제할까요?\n(곡은 보관함에 그대로 남아요)"))return;
+ var id=setl.id;sets.list=sets.list.filter(function(v){return v.id!==id});
+ if(team){pendS[id]="del";savePendS();flushSets()}
+ if(!sets.list.length)sets.list.push(newSetObj());
+ pickSet("");saveSets();$("setName").value=setl.name||"";renderSongs();
+};
+$("setSel").onchange=function(){flushSets();pickSet(this.value);saveSets();$("setName").value=setl.name||"";renderSongs()};
+$("setNew").onclick=function(){
+ var x=newSetObj();sets.list.push(x);pickSet(x.id);saveSets();
+ $("setName").value=x.name;renderSongs();$("setName").focus();$("setName").select();
+};
+$("sortKey").onchange=function(){sortS.k=this.value;saveSort();applySortUI();renderArchive();updatePlayUI()};
+$("sortDir").onclick=function(){sortS.d=sortS.d==="asc"?"desc":"asc";saveSort();applySortUI();renderArchive();updatePlayUI()};
 $("setPlay").onclick=function(){if(!setl.ids.length){alert("이번 주 콘티에 곡을 먼저 담아주세요");return}setSetMode(true)};
 $("backBtn").onclick=function(){setSetMode(false)};
 function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2200)}
-function navList(){return(cur&&setl.ids.indexOf(cur.id)>=0)?setl.ids.filter(function(x){return !!byId(x)}):songs.map(function(x){return x.id})}
+function navList(){return(cur&&setl.ids.indexOf(cur.id)>=0)?setl.ids.filter(function(x){return !!byId(x)}):sortedSongs().map(function(x){return x.id})}
 function updatePlayUI(){
  if(!view){playing=false;pIdx=-1}
  var show=view&&!setMode;
@@ -459,9 +523,11 @@ $("modeBtn").onclick=function(){view=!view;sel=-1;renderAll()};
 /* ===== Firebase 팀 공유 ===== */
 var CFG={apiKey:"AIzaSyBi-56Q_FgAID3WaZS0T6XMHEcWLUFxqaA",authDomain:"awc-conti.firebaseapp.com",projectId:"awc-conti",storageBucket:"awc-conti.firebasestorage.app",messagingSenderId:"116514734658",appId:"1:116514734658:web:df9eb27b145670c9b3e3db"};
 var TKEY="worship-conti-team-v1",BKEY="worship-conti-local-backup-v1",PKEY="worship-conti-pending-v1",CSKIP="worship-conti-cloudskip",FBV="10.12.2";
-var FB=null,team="",unS=null,unL=null,lastSig="",gotLive=false,setTimer=null,pend={};
+var FB=null,team="",unS=null,unL=null,lastSig="",gotLive=false,setTimer=null,pend={},lastSigS="",gotLiveS=false,pendS={},PSKEY="worship-conti-pendsets-v1";
 try{team=localStorage.getItem(TKEY)||""}catch(e){}
 try{pend=JSON.parse(localStorage.getItem(PKEY)||"{}")||{}}catch(e){pend={}}
+try{pendS=JSON.parse(localStorage.getItem(PSKEY)||"{}")||{}}catch(e){pendS={}}
+function savePendS(){try{localStorage.setItem(PSKEY,JSON.stringify(pendS))}catch(e){}}
 function savePend(){try{localStorage.setItem(PKEY,JSON.stringify(pend))}catch(e){}}
 var CT={off:["☁ 팀 연결","연결 안 됨 — 지금은 이 기기에만 저장돼요"],wait:["☁ 연결 중","연결 중이에요…"],live:["☁ 연결됨","실시간 동기화 중 ✓"],cache:["☁ 오프라인","오프라인이에요. 인터넷이 연결되면 자동으로 맞춰져요"],err:["☁ 오류","문제가 생겼어요"]};
 function cstat(st,msg){$("cloudBtn").textContent=CT[st][0];$("cloudStat").textContent=msg||CT[st][1]}
@@ -489,15 +555,25 @@ function flushRemote(){
 }
 function cloudSaveSong(x){if(!team)return;pend[x.id]="save";savePend();flushRemote()}
 function cloudDeleteSong(id){if(!team)return;pend[id]="del";savePend();flushRemote()}
-function cloudSaveSetSoon(){if(!team)return;clearTimeout(setTimer);setTimer=setTimeout(cloudSaveSet,600)}
-function cloudSaveSet(){
+function flushSets(){
  if(!team||!FB)return;var f=FB.f;
- f.setDoc(f.doc(FB.db,"teams",team,"meta","setlist"),{name:setl.name||"",ids:setl.ids.slice(),updated:Date.now()}).catch(function(e){cstat("err",errMsg(e))});
+ Object.keys(pendS).forEach(function(id){
+  var ref=f.doc(FB.db,"teams",team,"sets",id),p;
+  if(pendS[id]==="del")p=f.deleteDoc(ref);
+  else{
+   var x=sets.list.find(function(v){return v.id===id});
+   if(!x){delete pendS[id];return}
+   p=f.setDoc(ref,{name:x.name||"",ids:x.ids.slice(),created:x.created||Date.now(),updated:x.updated||Date.now()});
+  }
+  p.then(function(){delete pendS[id];savePendS()}).catch(function(e){cstat("err",errMsg(e))});
+ });
+ savePendS();
 }
-function stopSync(){if(unS)unS();if(unL)unL();unS=unL=null;lastSig="";gotLive=false}
+function seedSets(){sets.list.forEach(function(x){if(x.ids.length)pendS[x.id]="save"});savePendS();flushSets()}
+function stopSync(){if(unS)unS();if(unL)unL();unS=unL=null;lastSig="";gotLive=false;lastSigS="";gotLiveS=false}
 function startSync(code){
  stopSync();cstat("wait");var f=FB.f,db=FB.db;
- flushRemote();
+ flushRemote();flushSets();
  unS=f.onSnapshot(f.collection(db,"teams",code,"songs"),{includeMetadataChanges:true},function(snap){
   cstat(snap.metadata.fromCache?"cache":"live");
   if(!snap.metadata.fromCache)gotLive=true;
@@ -514,14 +590,20 @@ function startSync(code){
    cur=JSON.parse(JSON.stringify(n));sel=-1;if(pIdx>=cur.blocks.length)pIdx=cur.blocks.length-1;renderAll();
   }else renderSongs();
  },function(e){cstat("err",errMsg(e))});
- unL=f.onSnapshot(f.doc(db,"teams",code,"meta","setlist"),function(d){
-  if(d.exists()){
-   var v=d.data(),ns={name:v.name||"",ids:Array.isArray(v.ids)?v.ids:[]};
-   if(JSON.stringify(ns)===JSON.stringify(setl))return;
-   setl=ns;try{localStorage.setItem(SKEY,JSON.stringify(setl))}catch(e){}
-   if(document.activeElement!==$("setName"))$("setName").value=setl.name;
-   renderSongs();
-  }else if(!d.metadata.fromCache&&(setl.ids.length||setl.name)){cloudSaveSet()}
+ unL=f.onSnapshot(f.collection(db,"teams",code,"sets"),{includeMetadataChanges:true},function(snap){
+  if(!snap.metadata.fromCache)gotLiveS=true;
+  if(snap.metadata.fromCache&&snap.empty&&!gotLiveS)return;
+  var arr=snap.docs.map(function(d){var v=d.data();return{id:d.id,name:v.name||"",ids:Array.isArray(v.ids)?v.ids:[],created:v.created||0,updated:v.updated||0}});
+  var loc={};sets.list.forEach(function(x){loc[x.id]=x});
+  arr=arr.map(function(x){return(pendS[x.id]==="save"&&loc[x.id])?loc[x.id]:x}).filter(function(x){return pendS[x.id]!=="del"});
+  sets.list.forEach(function(x){if(pendS[x.id]==="save"&&!arr.some(function(y){return y.id===x.id}))arr.push(x)});
+  if(!arr.length)arr=sets.list.filter(function(x){return pendS[x.id]!=="del"});
+  if(!arr.length)arr=[newSetObj()];
+  var sig=JSON.stringify(arr.map(function(x){return[x.id,x.name,x.ids,x.updated]}))+sets.cur;
+  if(sig===lastSigS)return;lastSigS=sig;
+  var oc=sets.cur;sets.list=arr;pickSet(oc);saveSets();
+  if(document.activeElement!==$("setName"))$("setName").value=setl.name||"";
+  renderSongs();
  },function(e){cstat("err",errMsg(e))});
 }
 function getBackup(){try{var a=JSON.parse(localStorage.getItem(BKEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -554,7 +636,7 @@ function connect(code){
   try{offered=!!localStorage.getItem(OK)}catch(e){}
   var bk=getBackup();
   if(bk.length&&!offered){
-   if(confirm("이 기기에 저장된 곡 "+bk.length+"개를 팀 보관함에도 올릴까요?"))uploadSongs(bk);
+   if(confirm("이 기기에 저장된 곡 "+bk.length+"개를 팀 보관함에도 올릴까요?")){uploadSongs(bk);seedSets()}
    try{localStorage.setItem(OK,"1")}catch(e){}
   }
   startSync(code);refreshCloud();closeCloud();
@@ -572,7 +654,7 @@ $("cloudUp").onclick=function(){
  var ex={};songs.forEach(function(x){ex[x.id]=1});
  var todo=getBackup().filter(function(x){return !ex[x.id]});
  if(!todo.length){toast("올릴 곡이 없어요 (이미 모두 올라가 있어요)");return}
- if(confirm(todo.length+"곡을 팀 보관함에 올릴까요?"))uploadSongs(todo);
+ if(confirm(todo.length+"곡을 팀 보관함에 올릴까요?")){uploadSongs(todo);seedSets()}
 };
 $("cloudOff").onclick=function(){
  if(!confirm("팀 연결을 끊을까요? 이 기기에 저장된 곡은 그대로 남아요."))return;
@@ -591,7 +673,7 @@ function applyTheme(t,save){
 }
 $("themeBtn").onclick=function(){applyTheme(curTheme()==="dark"?"light":"dark",true)};
 applyTheme(curTheme(),false);
-setTab("arch");load();loadSet();setl.ids=setl.ids.filter(function(x){return !!byId(x)});$("setName").value=setl.name||"";cur=songs[0]?JSON.parse(JSON.stringify(songs[0])):blank();renderAll();bootCloud();
+setTab("arch");load();loadSet();$("setName").value=setl.name||"";applySortUI();cur=songs[0]?JSON.parse(JSON.stringify(songs[0])):blank();renderAll();bootCloud();
 </script>
 <script>
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
