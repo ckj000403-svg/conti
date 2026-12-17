@@ -88,7 +88,7 @@ button:disabled{opacity:.4;cursor:default}
 #playBar .big{flex:1;max-width:520px}
 body.hasPlay .app{padding-bottom:110px}
 #toast{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30}
-#cloudBtn,#themeBtn{font-size:13px;padding:6px 10px;min-height:0}
+#cloudBtn,#themeBtn,#opBtn{font-size:13px;padding:6px 10px;min-height:0}
 #themeBtn{font-size:16px}
 #cloudModal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:40;align-items:center;justify-content:center;padding:16px}
 .mbox{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px}
@@ -124,7 +124,8 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
 </head>
 <body data-tab="arch">
 <div class="app">
-<header><h1>🎼 예배 콘티</h1><div class="row"><button id="cloudBtn">☁ 팀 연결</button><button id="themeBtn" aria-label="다크 모드">🌙</button><button id="modeBtn">👁 보기 모드</button></div></header>
+<header><h1>🎼 예배 콘티</h1><div class="row"><button id="cloudBtn">☁ 팀 연결</button><button id="opBtn">🎛 오퍼레이터</button><button id="themeBtn" aria-label="다크 모드">🌙</button><button id="modeBtn">👁 보기 모드</button></div></header>
+<div class="card" id="liveBar" style="display:none"><div class="vbrow"><span id="liveTxt" class="msg" style="color:var(--tx)"></span><button id="liveBtn"></button></div></div>
 
 <div id="tabs"><button data-tab="arch">📚 보관함</button><button data-tab="set">📋 콘티 <span id="cnt"></span></button><button data-tab="edit">✏️ 편집</button></div>
 <div id="main" class="grid">
@@ -320,6 +321,7 @@ function renderChips(){
  w.innerHTML=cur.blocks.length?cur.blocks.map(chip).join(""):'<span class="empty">위 버튼을 눌러 곡의 진행을 만들어보세요</span>';
  if(sel>=0&&w.children[sel]&&!view)w.children[sel].classList.add("sel");
  if(playing&&view&&pIdx>=0&&w.children[pIdx])w.children[pIdx].classList.add("now");
+ pushLive();
 }
 function renderPanel(){
  var on=sel>=0&&!view;
@@ -459,8 +461,9 @@ function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clear
 function navList(){return(cur&&setl.ids.indexOf(cur.id)>=0)?setl.ids.filter(function(x){return !!byId(x)}):sortedSongs().map(function(x){return x.id})}
 function updatePlayUI(){
  if(!view){playing=false;pIdx=-1}
- var show=view&&!setMode;
- $("viewBar").style.display=!setMode?"block":"none";
+ var show=view&&!setMode&&!mirror;
+ $("viewBar").style.display=(!setMode&&!mirror)?"block":"none";
+ $("modeBtn").style.display=(setMode||mirror)?"none":"";
  $("playBar").style.display=show?"flex":"none";
  document.body.classList.toggle("hasPlay",show);
  $("playBtn").style.display=playing?"none":"";
@@ -469,6 +472,7 @@ function updatePlayUI(){
  var L=navList(),i=L.indexOf(cur.id);
  $("songPos").textContent=i>=0?(i+1)+" / "+L.length+(setl.ids.indexOf(cur.id)>=0?" · 이번 주":""):"";
  $("prevSong").disabled=i<=0;$("nextSong").disabled=i<0||i>=L.length-1;
+ pushLive();
 }
 function scrollNow(){var el=$("work").querySelector(".chip.now");if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}
 function loadCur(x,idx){cur=JSON.parse(JSON.stringify(x));sel=-1;pIdx=idx;renderAll();if(playing)scrollNow();else window.scrollTo(0,0)}
@@ -570,7 +574,12 @@ function flushSets(){
  savePendS();
 }
 function seedSets(){sets.list.forEach(function(x){if(x.ids.length)pendS[x.id]="save"});savePendS();flushSets()}
-function stopSync(){if(unS)unS();if(unL)unL();unS=unL=null;lastSig="";gotLive=false;lastSigS="";gotLiveS=false}
+function stopSync(){
+ if(unS)unS();if(unL)unL();if(unV)unV();
+ unS=unL=unV=null;lastSig="";gotLive=false;lastSigS="";gotLiveS=false;
+ liveSt=null;mirror=false;lastAsig="";isOp=false;lastLive="";
+ updateLiveUI();
+}
 function startSync(code){
  stopSync();cstat("wait");var f=FB.f,db=FB.db;
  flushRemote();flushSets();
@@ -589,6 +598,7 @@ function startSync(code){
   if(!wasDirty&&n&&old&&sigOf(n)!==oldSig){
    cur=JSON.parse(JSON.stringify(n));sel=-1;if(pIdx>=cur.blocks.length)pIdx=cur.blocks.length-1;renderAll();
   }else renderSongs();
+  handleLive();
  },function(e){cstat("err",errMsg(e))});
  unL=f.onSnapshot(f.collection(db,"teams",code,"sets"),{includeMetadataChanges:true},function(snap){
   if(!snap.metadata.fromCache)gotLiveS=true;
@@ -605,6 +615,7 @@ function startSync(code){
   if(document.activeElement!==$("setName"))$("setName").value=setl.name||"";
   renderSongs();
  },function(e){cstat("err",errMsg(e))});
+ unV=f.onSnapshot(f.doc(db,"teams",code,"live","state"),function(d){liveSt=d.exists()?d.data():null;handleLive()},function(e){cstat("err",errMsg(e))});
 }
 function getBackup(){try{var a=JSON.parse(localStorage.getItem(BKEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
 function uploadSongs(list){
@@ -673,6 +684,89 @@ function applyTheme(t,save){
 }
 $("themeBtn").onclick=function(){applyTheme(curTheme()==="dark"?"light":"dark",true)};
 applyTheme(curTheme(),false);
+
+/* ===== 오퍼레이터: 보기 화면 실시간 공유 ===== */
+var DEVKEY="worship-conti-device-v1",DEV="";
+try{DEV=localStorage.getItem(DEVKEY)||""}catch(e){}
+if(!DEV){DEV="d"+uid();try{localStorage.setItem(DEVKEY,DEV)}catch(e){}}
+var isOp=false,mirror=false,follow=true,forceFollow=false,liveSt=null,unV=null,lastLive="",lastAsig="";
+function liveFresh(st){return !!st&&Math.abs(Date.now()-(st.updated||0))<300000}
+function isMobileW(){return window.matchMedia("(max-width:700px)").matches}
+function pushLive(force){
+ if(!isOp||!team||!FB)return;
+ var st={op:DEV,view:!!(view&&!setMode),songId:cur.id,pIdx:playing?pIdx:-1,playing:!!playing,updated:Date.now()};
+ var sig=JSON.stringify([st.view,st.songId,st.pIdx,st.playing]);
+ if(!force&&sig===lastLive)return;
+ lastLive=sig;
+ var f=FB.f;f.setDoc(f.doc(FB.db,"teams",team,"live","state"),st).catch(function(e){cstat("err",errMsg(e))});
+}
+function toggleOp(){
+ if(!team||!FB){toast("☁ 팀 연결 후 사용할 수 있어요");return}
+ var f=FB.f,ref=f.doc(FB.db,"teams",team,"live","state");
+ if(isOp){
+  isOp=false;lastLive="";
+  f.setDoc(ref,{op:"",view:false,songId:"",pIdx:-1,playing:false,updated:Date.now()}).catch(function(e){cstat("err",errMsg(e))});
+  updatePlayUI();updateLiveUI();return;
+ }
+ if(liveSt&&liveSt.op&&liveSt.op!==DEV&&liveFresh(liveSt)&&!confirm("지금 다른 기기가 오퍼레이터예요.\n제가 넘겨받을까요?"))return;
+ isOp=true;mirror=false;lastAsig="";lastLive="";
+ updatePlayUI();pushLive(true);updateLiveUI();
+ toast("오퍼레이터가 되었어요. 보기 모드를 켜면 모두에게 보여요");
+}
+function updateLiveUI(){
+ var st=liveSt,fresh=liveFresh(st),other=!!(st&&st.op&&st.op!==DEV&&fresh);
+ $("opBtn").className=isOp?"pri":"";
+ $("opBtn").textContent=isOp?"🎛 오퍼레이터 ON":"🎛 오퍼레이터";
+ var t="",b="";
+ if(isOp){t="🎛 내가 오퍼레이터예요. 보기 모드에서 넘기는 화면이 모두에게 그대로 보여요.";b="해제"}
+ else if(other&&st.view&&mirror){t="🎛 오퍼레이터 화면을 따라가는 중이에요.";b="따라가기 끄기"}
+ else if(other&&st.view&&follow){t="🎛 오퍼레이터가 진행 중이에요. 저장하지 않은 변경이 있거나 곡을 불러오는 중이라 아직 따라가지 못했어요.";b="따라가기"}
+ else if(other&&st.view){t="🎛 오퍼레이터가 진행 중이에요.";b="따라가기"}
+ else if(other){t="🎛 오퍼레이터가 있어요. 보기 모드를 시작하면 자동으로 따라가요."}
+ $("liveBar").style.display=t?"block":"none";
+ $("liveTxt").textContent=t;
+ $("liveBtn").style.display=b?"":"none";$("liveBtn").textContent=b;
+}
+function handleLive(){
+ var st=liveSt,fresh=liveFresh(st);
+ if(st&&st.op===DEV){if(!isOp&&fresh)isOp=true}
+ else if(isOp&&st&&st.op&&st.op!==DEV){isOp=false;toast("오퍼레이터가 다른 기기로 바뀌었어요")}
+ var other=!!(st&&st.op&&st.op!==DEV&&fresh),active=other&&!!st.view;
+ if(isOp||!active){
+  if(mirror){
+   mirror=false;lastAsig="";
+   if(!isOp&&fresh&&!active){view=false;playing=false;pIdx=-1;sel=-1;renderAll()}
+   else updatePlayUI();
+  }
+  updateLiveUI();return;
+ }
+ if(!follow){updateLiveUI();return}
+ var x=byId(st.songId);
+ if(!x){updateLiveUI();return}
+ if(!mirror&&!forceFollow&&dirty()){updateLiveUI();return}
+ var asig=JSON.stringify([st.songId,st.pIdx,st.playing,sigOf(x)]);
+ if(mirror&&asig===lastAsig&&!forceFollow){updateLiveUI();return}
+ lastAsig=asig;
+ var was=mirror,changed=cur.id!==x.id||sigOf(cur)!==sigOf(x);
+ forceFollow=false;mirror=true;
+ if(setMode)setSetMode(false);
+ if(changed){cur=JSON.parse(JSON.stringify(x));sel=-1}
+ view=true;playing=!!st.playing;
+ pIdx=playing?Math.max(0,Math.min(st.pIdx,cur.blocks.length-1)):-1;
+ if(!was||changed){renderAll();if(isMobileW())setTab("edit");window.scrollTo(0,0)}
+ else{updatePlayUI();renderChips()}
+ if(playing)scrollNow();
+ updateLiveUI();
+}
+$("opBtn").onclick=toggleOp;
+$("liveBtn").onclick=function(){
+ if(isOp){toggleOp();return}
+ if(mirror){follow=false;mirror=false;lastAsig="";updatePlayUI();updateLiveUI();return}
+ if(dirty()&&!confirm("저장하지 않은 변경이 사라져요. 오퍼레이터 화면을 따라갈까요?"))return;
+ follow=true;forceFollow=true;handleLive();
+};
+setInterval(function(){if(isOp)pushLive(true);handleLive()},45000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden){if(isOp)pushLive(true);handleLive()}});
 setTab("arch");load();loadSet();$("setName").value=setl.name||"";applySortUI();cur=songs[0]?JSON.parse(JSON.stringify(songs[0])):blank();renderAll();bootCloud();
 </script>
 <script>
