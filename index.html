@@ -38,30 +38,32 @@ input[type=text]{font:inherit;color:var(--tx);background:var(--bg);border:1px so
 #title{flex:1 1 200px;font-size:18px;font-weight:600}
 .lbl{font-size:13px;color:var(--mut);margin:0 0 8px}
 .pal{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 14px;border:2px solid transparent;font-weight:600;user-select:none}
-.g0{background:var(--c0);color:var(--t0)}
-.g1{background:#F2E930;color:#1d1d1b}
-.g2{background:#53B260;color:#1d1d1b}
-.g3{background:#3375c9;color:#fff}
-.g4{background:#BB2552;color:#fff}
-.g5{background:#6F10C4;color:#fff}
-.g6{background:#BC3987;color:#fff}
-.g7{background:#DE5E14;color:#1d1d1b}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 14px;border:2px solid transparent;font-weight:700;user-select:none;line-height:1.2}
+.g0{background:var(--card);color:#8f8b82;border-color:#8f8b82}
+.g1{background:var(--card);color:#D6B52C;border-color:#D6B52C}
+.g2{background:var(--card);color:#6DBB77;border-color:#6DBB77}
+.g3{background:var(--card);color:#5C93D6;border-color:#5C93D6}
+.g4{background:var(--card);color:#CF5B7D;border-color:#CF5B7D}
+.g5{background:var(--card);color:#9150D1;border-color:#9150D1}
+.g6{background:var(--card);color:#CC6BA6;border-color:#CC6BA6}
+.g7{background:var(--card);color:#E8834A;border-color:#E8834A}
 .prow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
 .pal .chip{cursor:pointer}
-.work{min-height:110px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;border:2px dashed var(--bd);border-radius:12px;padding:10px}
-.work .chip{cursor:grab;border-radius:12px}
+.work{position:relative;min-height:110px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;border:2px dashed var(--bd);border-radius:12px;padding:10px}
+.work .chip{cursor:grab;border-radius:12px;min-height:44px}
 .work .chip.sel{border-color:var(--tx)}
-.work .chip small{font-weight:400;opacity:.85}
+.work .chip small{font-weight:700;opacity:.85}
 .chip{flex-wrap:wrap;max-width:100%}
-.chip .sub{border-radius:8px;padding:2px 9px;font-size:.78em;font-weight:600;box-shadow:0 0 0 2px var(--card)}
+.chip .sub{border:2px solid;border-radius:8px;padding:1px 8px;font-size:.78em;font-weight:700}
 .subpanel{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
 .subpanel.show{display:block}
 .subpanel .pal .chip{padding:6px 12px;opacity:.55}
 .subpanel .pal .chip.on{opacity:1;border-color:currentColor}
 .subpanel input{width:100%;margin-top:10px}
-.numrow{flex-basis:100%;display:flex;gap:6px;align-items:center;padding:2px 0 4px 8px}
-.numrow .chip{padding:6px 18px}
+.numrow{flex-basis:100%}
+.numin{display:inline-flex;gap:6px}
+.numin .chip{padding:6px 16px;min-height:36px;cursor:pointer;opacity:.6}
+.numin .chip.on{opacity:1;background:color-mix(in srgb,currentColor 16%,var(--card))}
 .pal .chip.pend{border-color:currentColor}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
 .grid>.card,#editor,#setView{min-width:0;max-width:100%}
@@ -82,6 +84,10 @@ input[type=text]{font:inherit;color:var(--tx);background:var(--bg);border:1px so
 .num{font-size:12px;opacity:.7}
 .view .chip{font-size:22px;padding:14px 22px;border-radius:16px}
 .view .work{border:none;padding:0;gap:12px}
+.view .work .chip{min-height:60px}
+.pvwrap{display:flex;flex-wrap:wrap;gap:6px}
+.pvwrap .chip{font-size:14px !important;padding:6px 12px !important;min-height:0 !important;border-radius:10px !important;cursor:default}
+.pvcard{opacity:.92}
 .msg{font-size:13px;color:var(--mut);align-self:center}
 .numsel{display:flex;gap:6px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .numsel .chip{padding:6px 18px;opacity:.55;cursor:pointer}
@@ -126,7 +132,7 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
  .view .chip{font-size:20px}
 }
 @media (max-width:700px){.numsel .chip{padding:10px 20px}#playBar button{min-height:56px}}
-@media (max-width:700px){select{padding:12px;font-size:16px}}
+@media (max-width:700px){select{padding:12px;font-size:16px}.numin .chip{padding:8px 20px;min-height:40px}}
 </style>
 <script>try{var __t=localStorage.getItem("worship-conti-theme");if(__t==="dark"||__t==="light")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
@@ -173,8 +179,9 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
 </div>
 </div>
 
+<div class="card pvcard" id="prevPrev" style="display:none"></div>
 <div class="card">
-<p class="lbl" id="workLbl"><b>2. 작업창</b> · 끌어서 순서 변경 / 탭하면 선택</p>
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:nowrap"><p class="lbl" id="workLbl" style="margin:0"><b>2. 작업창</b> · 끌어서 순서 변경 / 탭하면 선택</p><button id="clear" class="dng" style="white-space:nowrap">↺ 작업창 초기화</button></div>
 <div class="work" id="work"></div>
 <div class="tools" id="tools">
 <button data-t="left">← 앞으로</button><button data-t="right">뒤로 →</button>
@@ -182,10 +189,10 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
 </div>
 <div class="subpanel" id="subPanel"></div>
 </div>
+<div class="card pvcard" id="nextPrev" style="display:none"></div>
 
 <div class="row" id="saveRow">
-<button class="pri" id="save">💾 3. 저장</button>
-<button id="clear">작업박스 비우기</button>
+<button class="pri" id="save">💾 저장</button>
 <button class="dng" id="delSong">곡 삭제</button>
 <span class="msg" id="msg"></span>
 </div>
@@ -311,7 +318,7 @@ function dirty(){
 }
 function okLeave(){return !dirty()||confirm("저장하지 않은 변경이 있어요. 저장하지 않고 이동할까요?")}
 function openSong(id){var x=byId(id);if(!x)return;if(!okLeave())return;sel=-1;cur=JSON.parse(JSON.stringify(x));renderAll();focusEditor()}
-function chipRO(b,i){return chip(b,i).replace('draggable="true"','draggable="false"')}
+function chipRO(b,i){return chip(b,i,true).replace('draggable="true"','draggable="false"')}
 function setSetMode(on){
  setMode=on;$("main").style.display=on?"none":"";$("editor").style.display=on?"none":"";
  $("setView").style.display=on?"block":"none";$("modeBtn").style.display=on?"none":"";$("tabs").style.display=on?"none":"";
@@ -326,15 +333,36 @@ function setSetMode(on){
  }
 }
 function gOf(l){var k=String(l).replace(/[1-4]$/,"");return GROUP[l]!==undefined?GROUP[l]:(GROUP[k]!==undefined?GROUP[k]:0)}
-function chip(b,i){
+var ABBR={"벌스":"V","프리코러스":"P","코러스":"C","브릿지":"B","엔딩":"E","리프라이즈":"R"};
+function abbr(l){var b=l.replace(/[1-4]$/,"");return ABBR[b]?ABBR[b]+l.slice(b.length):l}
+function chip(b,i,ab){
  var subs=(b.subs||[]).map(function(l){return '<span class="sub g'+gOf(l)+'">'+esc(l)+'</span>'}).join("");
- return '<div class="chip g'+gOf(b.label)+'" draggable="'+(!view)+'" data-i="'+i+'"><span class="num">'+(i+1)+'</span>'+esc(b.label)+subs+(b.note?' <small>'+esc(b.note)+'</small>':'')+'</div>';
+ return '<div class="chip g'+gOf(b.label)+'" draggable="'+(!view)+'" data-i="'+i+'"><span class="num">'+(i+1)+'</span>'+esc((view||ab)?abbr(b.label):b.label)+subs+(b.note?' <small>'+esc(b.note)+'</small>':'')+'</div>';
+}
+function numBase(){
+ if(view||sel<0||!cur.blocks[sel])return null;
+ var b=cur.blocks[sel].label.replace(/[1-4]$/,"");
+ return["벌스","프리코러스","코러스"].indexOf(b)>=0?b:null;
+}
+function placeNumRow(w){
+ var base=numBase();if(!base)return;
+ var ch=w.children[sel];if(!ch)return;
+ var top=ch.offsetTop,last=ch,n=ch.nextElementSibling;
+ while(n&&n.offsetTop===top){last=n;n=n.nextElementSibling}
+ var lab=cur.blocks[sel].label,row=document.createElement("div");
+ row.className="numrow";
+ row.innerHTML='<div class="numin">'+[1,2,3,4].map(function(k){return '<span class="chip g'+gOf(base)+(lab===base+k?' on':'')+'" data-n="'+k+'">'+k+'</span>'}).join("")+'</div>';
+ last.after(row);
+ var inn=row.firstChild,pad=parseFloat(getComputedStyle(w).paddingLeft)||0;
+ var maxL=Math.max(0,w.clientWidth-2*pad-inn.offsetWidth);
+ inn.style.marginLeft=Math.max(0,Math.min(ch.offsetLeft-pad,maxL))+"px";
 }
 function renderChips(){
  var w=$("work");
- w.innerHTML=cur.blocks.length?cur.blocks.map(chip).join(""):'<span class="empty">위 작업박스의 버튼을 눌러 곡의 진행을 만들어보세요</span>';
+ w.innerHTML=cur.blocks.length?cur.blocks.map(function(b,i){return chip(b,i)}).join(""):'<span class="empty">위 작업박스의 버튼을 눌러 곡의 진행을 만들어보세요</span>';
  if(sel>=0&&w.children[sel]&&!view)w.children[sel].classList.add("sel");
  if(playing&&view&&pIdx>=0&&w.children[pIdx])w.children[pIdx].classList.add("now");
+ placeNumRow(w);
  pushLive();
 }
 function renderPanel(){
@@ -342,9 +370,6 @@ function renderPanel(){
  $("tools").classList.toggle("show",on);$("subPanel").classList.toggle("show",on);
  if(!on){$("subPanel").innerHTML="";return}
  var b=cur.blocks[sel],subs=b.subs||[],base=b.label.replace(/[1-4]$/,""),nh="";
- if(["벌스","프리코러스","코러스"].indexOf(base)>=0){
-  nh='<p class="lbl">번호 (다시 누르면 해제)</p><div class="numsel">'+[1,2,3,4].map(function(n){return '<span class="chip g'+gOf(base)+(b.label===base+n?' on':'')+'" data-n="'+n+'">'+n+'</span>'}).join("")+'</div>';
- }
  var extra=subs.filter(function(x){return PARTROWS[0].indexOf(x)<0});
  var xh=extra.length?'<p class="lbl" style="margin:10px 0 6px">이전에 넣은 항목 (눌러서 빼기)</p><div class="prow">'+extra.map(function(l){return '<span class="chip g'+gOf(l)+' on" data-s="'+esc(l)+'">✓ '+esc(l)+'</span>'}).join("")+'</div>':"";
  $("subPanel").innerHTML='<p class="lbl"><b>3. 파트</b> · "'+esc(b.label)+'"에 넣을 악기·보컬 (눌러서 켜고 끄기)</p>'+nh+'<div class="pal">'+
@@ -358,7 +383,7 @@ function renderAll(){
  renderSongs();renderWork();
  document.body.classList.toggle("view",view);
  $("palCard").style.display=view?"none":"";$("saveRow").style.display=view?"none":"";
- $("title").disabled=view;$("newSong2").style.display=view?"none":"";
+ $("title").disabled=view;$("clear").style.display=view?"none":"";$("newSong2").style.display=view?"none":"";
  $("modeBtn").textContent=view?"✏️ 편집 모드":"👁 보기 모드";
  $("workLbl").innerHTML=view?"진행 순서":"<b>2. 작업창</b> · 끌어서 순서 변경 / 탭하면 선택";
  updatePlayUI();
@@ -377,14 +402,19 @@ $("custom").onkeydown=function(e){if(e.key==="Enter")$("addCustom").click()};
 $("title").oninput=function(){cur.title=this.value};
 
 $("work").onclick=function(e){
- var c=e.target.closest(".chip");if(!c)return;
+ var nb=e.target.closest("[data-n]");
+ if(nb&&!view&&sel>=0){
+  var bb=cur.blocks[sel],base=bb.label.replace(/[1-4]$/,""),k=nb.getAttribute("data-n");
+  bb.label=(bb.label===base+k)?base:base+k;renderChips();renderPanel();return;
+ }
+ var c=e.target.closest(".chip[data-i]");if(!c)return;
  if(view){if(playing){pIdx=+c.getAttribute("data-i");renderChips();scrollNow()}return}
  var i=+c.getAttribute("data-i");sel=(sel===i)?-1:i;renderWork();
 };
-$("work").ondragstart=function(e){var c=e.target.closest(".chip");if(c){dragI=+c.getAttribute("data-i");try{e.dataTransfer.setData("text","x")}catch(x){}}};
+$("work").ondragstart=function(e){var c=e.target.closest(".chip[data-i]");if(c){dragI=+c.getAttribute("data-i");try{e.dataTransfer.setData("text","x")}catch(x){}}};
 $("work").ondragover=function(e){e.preventDefault()};
 $("work").ondrop=function(e){
- e.preventDefault();var c=e.target.closest(".chip");if(dragI<0)return;
+ e.preventDefault();var c=e.target.closest(".chip[data-i]");if(dragI<0)return;
  var to=c?+c.getAttribute("data-i"):cur.blocks.length-1;
  var it=cur.blocks.splice(dragI,1)[0];cur.blocks.splice(to,0,it);sel=to;dragI=-1;renderWork();
 };
@@ -408,7 +438,7 @@ $("subPanel").onclick=function(e){
 $("subPanel").oninput=function(e){
  if(e.target.id==="memoIn"&&sel>=0){cur.blocks[sel].note=e.target.value;renderChips()}
 };
-$("clear").onclick=function(){if(cur.blocks.length&&confirm("작업박스를 비울까요?")){cur.blocks=[];sel=-1;renderWork()}};
+$("clear").onclick=function(){if(cur.blocks.length&&confirm("작업창의 블록을 모두 지울까요?")){cur.blocks=[];sel=-1;renderWork()}};
 $("save").onclick=function(){
  if(!cur.title.trim()){flash("곡 제목을 입력해주세요");$("title").focus();return}
  var sv0=byId(cur.id),k0=nz(cur.title);
@@ -475,6 +505,17 @@ $("setPlay").onclick=function(){if(!setl.ids.length){alert("이번 주 콘티에
 $("backBtn").onclick=function(){setSetMode(false)};
 function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2200)}
 function navList(){return(cur&&setl.ids.indexOf(cur.id)>=0)?setl.ids.filter(function(x){return !!byId(x)}):sortedSongs().map(function(x){return x.id})}
+function renderPreviews(){
+ var show=view&&!setMode,L=navList(),i=L.indexOf(cur.id),pid="",nid="";
+ if(mirror&&liveSt){pid=liveSt.prev||"";nid=liveSt.next||""}
+ else{pid=i>0?L[i-1]:"";nid=(i>=0&&i<L.length-1)?L[i+1]:""}
+ [["prevPrev",pid,"◀ 이전곡"],["nextPrev",nid,"다음곡 ▶"]].forEach(function(t){
+  var el=$(t[0]),x=(show&&t[1])?byId(t[1]):null;
+  if(!x){el.style.display="none";el.innerHTML="";return}
+  el.style.display="block";
+  el.innerHTML='<p class="lbl" style="margin:0 0 8px"><b>'+t[2]+'</b> · '+esc(x.title||"(제목 없음)")+'</p><div class="pvwrap">'+((x.blocks||[]).length?x.blocks.map(chipRO).join(""):'<span class="msg">블록이 없어요</span>')+'</div>';
+ });
+}
 function updatePlayUI(){
  if(!view){playing=false;pIdx=-1}
  var show=view&&!setMode&&!mirror;
@@ -488,6 +529,7 @@ function updatePlayUI(){
  var L=navList(),i=L.indexOf(cur.id);
  $("songPos").textContent=i>=0?(i+1)+" / "+L.length+(setl.ids.indexOf(cur.id)>=0?" · 이번 주":""):"";
  $("prevSong").disabled=i<=0;$("nextSong").disabled=i<0||i>=L.length-1;
+ renderPreviews();
  pushLive();
 }
 function scrollNow(){var el=$("work").querySelector(".chip.now");if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}
@@ -688,6 +730,7 @@ $("cloudOff").onclick=function(){
  stopSync();team="";try{localStorage.removeItem(TKEY)}catch(e){}
  cstat("off");refreshCloud();
 };
+window.addEventListener("resize",function(){if(numBase())renderChips()});
 window.addEventListener("online",function(){if(team&&!FB)bootCloud()});
 var THKEY="worship-conti-theme";
 function curTheme(){var t=document.documentElement.getAttribute("data-theme");if(t==="dark"||t==="light")return t;return(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}
@@ -710,8 +753,9 @@ function liveFresh(st){return !!st&&Math.abs(Date.now()-(st.updated||0))<300000}
 function isMobileW(){return window.matchMedia("(max-width:700px)").matches}
 function pushLive(force){
  if(!isOp||!team||!FB)return;
- var st={op:DEV,view:!!(view&&!setMode),songId:cur.id,pIdx:playing?pIdx:-1,playing:!!playing,updated:Date.now()};
- var sig=JSON.stringify([st.view,st.songId,st.pIdx,st.playing]);
+ var L=navList(),i0=L.indexOf(cur.id);
+ var st={op:DEV,view:!!(view&&!setMode),songId:cur.id,pIdx:playing?pIdx:-1,playing:!!playing,prev:i0>0?L[i0-1]:"",next:(i0>=0&&i0<L.length-1)?L[i0+1]:"",updated:Date.now()};
+ var sig=JSON.stringify([st.view,st.songId,st.pIdx,st.playing,st.prev,st.next]);
  if(!force&&sig===lastLive)return;
  lastLive=sig;
  var f=FB.f;f.setDoc(f.doc(FB.db,"teams",team,"live","state"),st).catch(function(e){cstat("err",errMsg(e))});
@@ -760,7 +804,7 @@ function handleLive(){
  var x=byId(st.songId);
  if(!x){updateLiveUI();return}
  if(!mirror&&!forceFollow&&dirty()){updateLiveUI();return}
- var asig=JSON.stringify([st.songId,st.pIdx,st.playing,sigOf(x)]);
+ var asig=JSON.stringify([st.songId,st.pIdx,st.playing,sigOf(x),st.prev,st.next]);
  if(mirror&&asig===lastAsig&&!forceFollow){updateLiveUI();return}
  lastAsig=asig;
  var was=mirror,changed=cur.id!==x.id||sigOf(cur)!==sigOf(x);
